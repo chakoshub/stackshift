@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090d1b">
+<title>STACK//SHIFT — One more block.</title>
+<style>
+:root{color-scheme:dark;--bg:#090d1b;--panel:#111a30;--muted:#8d9bb8;--cyan:#53e6df;--pink:#ff6b9a;--gold:#ffd166}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#1a2850 0%,var(--bg) 58%);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:#f4f7ff;display:flex;align-items:center;justify-content:center;padding:18px;overflow-x:hidden}
+main{width:min(100%,520px)}header{display:flex;justify-content:space-between;align-items:center;margin:0 2px 14px}.brand{font-weight:950;letter-spacing:.12em;font-size:17px}.brand span{color:var(--cyan)}.tag{font-size:10px;color:var(--muted);letter-spacing:.16em}
+.panel{background:linear-gradient(160deg,#121d36ed,#0d1427f2);border:1px solid #344263;border-radius:22px;padding:16px;box-shadow:0 24px 80px #0008}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}.stat{background:#080f20;border:1px solid #263453;border-radius:13px;padding:10px;text-align:center}.stat small{display:block;color:var(--muted);font-size:10px;letter-spacing:.12em}.stat strong{font-size:22px;font-variant-numeric:tabular-nums}
+canvas{display:block;width:100%;height:auto;aspect-ratio:420/560;border-radius:15px;background:#080e1e;border:1px solid #293653;touch-action:manipulation}
+.controls{display:flex;gap:9px;margin-top:12px}.btn{border:0;border-radius:13px;padding:13px 16px;font-weight:850;letter-spacing:.04em;cursor:pointer;color:#07121e;background:var(--cyan);flex:1;font-size:14px}.btn.secondary{background:#253452;color:#eaf0ff;flex:0 0 auto}.btn:active{transform:scale(.98)}
+.help{color:var(--muted);font-size:12px;line-height:1.5;text-align:center;margin:12px 4px 2px}.overlay{position:fixed;inset:0;background:#050916bb;display:flex;align-items:center;justify-content:center;padding:20px;z-index:5}.modal{width:min(100%,390px);padding:25px;background:#111b32;border:1px solid #405174;border-radius:22px;text-align:center;box-shadow:0 25px 100px #000b}.modal h1{font-size:34px;line-height:1;margin:5px 0 12px;letter-spacing:-.05em}.modal p{color:#b6c2dc;line-height:1.5;font-size:14px}.modal .btn{width:100%;margin-top:10px}.eyebrow{color:var(--cyan);font-size:10px;font-weight:900;letter-spacing:.2em}.hidden{display:none!important}
+footer{text-align:center;color:#63718f;font-size:10px;margin-top:13px;letter-spacing:.1em}
+@media(max-width:390px){body{padding:10px}.panel{padding:11px}.stat strong{font-size:19px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand">STACK<span>//</span>SHIFT</div><div class="tag">ONE MORE BLOCK.</div></header>
+<section class="panel">
+ <div class="stats">
+  <div class="stat"><small>SCORE</small><strong id="score">0</strong></div>
+  <div class="stat"><small>BEST</small><strong id="best">0</strong></div>
+  <div class="stat"><small>STREAK</small><strong id="streak">0×</strong></div>
+ </div>
+ <canvas id="game" width="420" height="560" aria-label="Stack Shift game area"></canvas>
+ <div class="controls"><button class="btn" id="action">START STACKING</button><button class="btn secondary" id="sound" aria-label="Toggle sound">♪ ON</button></div>
+ <p class="help">Tap, click, or press SPACE to drop the moving block. Line it up, build your tower, and chase a new personal best.</p>
+</section>
+<footer>BUILT FOR THE “JUST ONE MORE GO” CROWD</footer>
+</main>
+<div class="overlay" id="overlay">
+ <div class="modal">
+  <div class="eyebrow">A TINY GAME WITH A BIG HIGH SCORE</div>
+  <h1>STACK<br><span style="color:#53e6df">//SHIFT</span></h1>
+  <p>Drop each moving block onto the tower. Keep the overlap to stay alive. Nail the timing for a PERFECT and build your streak.</p>
+  <p><b>One miss ends the run.</b> How high can you stack?</p>
+  <button class="btn" id="play">PLAY NOW</button>
+ </div>
+</div>
+<script>
+(()=>{
+const c=document.getElementById('game'),ctx=c.getContext('2d');
+const $=id=>document.getElementById(id);
+let running=false,over=false,score=0,streak=0,best=Number(localStorage.getItem('stackshift-best')||0);
+let blocks=[],moving=null,particles=[],speed=2.15,dir=1,frame=0,sound=true,audio=null,cameraOffset=0;
+$('best').textContent=best;
+const W=420,H=560,baseY=492,blockH=22,colors=['#53e6df','#6ca7ff','#a78bfa','#ff83b5','#ffd166','#7ee6a8'];
+function tone(freq=440,dur=.07){if(!sound)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.connect(g);g.connect(audio.destination);o.frequency.value=freq;o.type='sine';g.gain.setValueAtTime(.045,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.start();o.stop(audio.currentTime+dur)}catch(e){}}
+function reset(){score=0;streak=0;speed=2.15;dir=1;frame=0;cameraOffset=0;particles=[];blocks=[{x:110,y:baseY,w:200,h:blockH,color:'#53e6df'}];moving={x:0,y:baseY-blockH,w:200,h:blockH,color:colors[1]};$('score').textContent='0';$('streak').textContent='0×';running=true;over=false;$('action').textContent='DROP BLOCK';$('overlay').classList.add('hidden')}
+function drawBackground(){ctx.fillStyle='#080e1e';ctx.fillRect(0,0,W,H);ctx.strokeStyle='#172542';ctx.lineWidth=1;for(let x=0;x<W;x+=30){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=10;y<H;y+=30){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}for(let i=0;i<30;i++){let x=(i*79+23)%W,y=(i*137+frame*.18)%H;ctx.fillStyle='#7892c033';ctx.fillRect(x,y,2,2)}}
+function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function draw(){drawBackground();ctx.fillStyle='#172642';ctx.fillRect(0,baseY+blockH,W,3);blocks.forEach((b,i)=>{let sy=b.y+cameraOffset;ctx.shadowColor=b.color;ctx.shadowBlur=12;ctx.fillStyle=b.color;roundRect(b.x,sy,b.w,b.h,5);ctx.shadowBlur=0;ctx.fillStyle='#ffffff35';roundRect(b.x+4,sy+4,Math.max(0,b.w-8),3,2)});if(moving){let sy=moving.y+cameraOffset;ctx.shadowColor=moving.color;ctx.shadowBlur=15;ctx.fillStyle=moving.color;roundRect(moving.x,sy,moving.w,moving.h,5);ctx.shadowBlur=0;ctx.fillStyle='#ffffff55';roundRect(moving.x+4,sy+4,Math.max(0,moving.w-8),3,2)}
+particles.forEach(p=>{ctx.globalAlpha=Math.max(0,p.life/30);ctx.fillStyle=p.color;ctx.fillRect(p.x,p.y,4,4);ctx.globalAlpha=1});ctx.fillStyle='#8d9bb8';ctx.font='11px system-ui';ctx.textAlign='center';ctx.fillText(running?'TAP TO DROP':'',W/2,25)}
+function burst(x,y,color){for(let i=0;i<14;i++)particles.push({x,y,vx:(Math.random()-.5)*5,vy:(Math.random()-.8)*5,life:30,color})}
+function drop(){if(!running||!moving)return;let prev=blocks[blocks.length-1],left=Math.max(moving.x,prev.x),right=Math.min(moving.x+moving.w,prev.x+prev.w),overlap=right-left;tone(280,.05);if(overlap<=0){end();return}let diff=Math.abs(moving.w-overlap),perfect=diff<5;if(perfect){streak++;tone(780,.1);burst(left+overlap/2,moving.y,'#ffd166')}else streak=0;
+if(moving.x<prev.x)burst(moving.x,moving.y,moving.color);if(moving.x+moving.w>prev.x+prev.w)burst(prev.x+prev.w,moving.y,moving.color);
+let w=perfect?prev.w:overlap,x=perfect?prev.x:left;score+=perfect?2:1;blocks.push({x,y:moving.y,w,h:blockH,color:colors[blocks.length%colors.length]});moving={x:dir>0?-w:W,y:moving.y-blockH,w,h:blockH,color:colors[(blocks.length+1)%colors.length]};dir=dir>0?1:-1;speed=Math.min(6.5,2.15+score*.075);$('score').textContent=score;$('streak').textContent=streak+'×';if(score>best){best=score;localStorage.setItem('stackshift-best',best);$('best').textContent=best}if(moving.y+cameraOffset<65){cameraOffset+=blockH}}
+function end(){running=false;over=true;tone(110,.3);$('action').textContent='PLAY AGAIN';$('overlay').classList.remove('hidden');$('overlay').querySelector('.eyebrow').textContent='RUN COMPLETE';$('overlay').querySelector('h1').innerHTML=`${score} <span style="color:#53e6df">BLOCKS</span>`;$('overlay').querySelector('p').innerHTML=`You reached a streak of <b>${streak}×</b>. Your best is <b>${best}</b>. Think you can beat it?`;$('play').textContent='GO AGAIN'}
+function tick(){frame++;if(running&&moving){moving.x+=speed*dir;if(moving.x+moving.w>W){moving.x=W-moving.w;dir=-1}else if(moving.x<0){moving.x=0;dir=1}}particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.12;p.life--});particles=particles.filter(p=>p.life>0);draw();requestAnimationFrame(tick)}
+function start(){reset();tone(520,.08)}
+$('play').addEventListener('click',start);$('action').addEventListener('click',()=>running?drop():start());c.addEventListener('pointerdown',e=>{e.preventDefault();drop()});window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!running)start();else drop()}});$('sound').addEventListener('click',()=>{sound=!sound;$('sound').textContent=sound?'♪ ON':'♪ OFF';if(sound)tone(520,.08)});tick();
+})();
+</script>
+</body>
+</html>
